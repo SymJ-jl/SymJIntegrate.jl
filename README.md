@@ -1,7 +1,7 @@
 # SymJIntegrate
 
-[![Build Status](https://github.com/jverzani/SymJIntegrate.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/jverzani/SymJIntegrate.jl/actions/workflows/CI.yml?query=branch%3Amain)
-[![Coverage](https://codecov.io/gh/jverzani/SymJIntegrate.jl/branch/main/graph/badge.svg)](https://codecov.io/gh/jverzani/SymJIntegrate.jl)
+[![Build Status](https://github.com/SymJ-jl/SymJIntegrate.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/SymJ-jl/SymJIntegrate.jl/actions/workflows/CI.yml?query=branch%3Amain)
+[![Coverage](https://codecov.io/gh/SymJ-jl/SymJIntegrate.jl/branch/main/graph/badge.svg)](https://codecov.io/gh/SymJ-jl/SymJIntegrate.jl)
 
 Symbolic integration for [SymJ](https://github.com/jverzani/SymJ.jl), combining two
 integrators:

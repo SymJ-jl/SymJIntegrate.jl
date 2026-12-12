@@ -4,7 +4,7 @@ CurrentModule = SymJIntegrate
 
 # SymJIntegrate
 
-Documentation for [SymJIntegrate](https://github.com/jverzani/SymJIntegrate.jl).
+Documentation for [SymJIntegrate](https://github.com/SymJ-jl/SymJIntegrate.jl).
 
 ```@index
 ```
