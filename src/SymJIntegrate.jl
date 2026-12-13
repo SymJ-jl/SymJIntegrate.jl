@@ -1,11 +1,11 @@
 """
     SymJIntegrate
 
-Symbolic integration for [SymJ](https://github.com/jverzani/SymJ.jl), from two backends:
+Symbolic integration for [SymJ](https://github.com/SymJ-jl/SymJ.jl), from two backends:
 
-* [RischIntegrate](https://github.com/jverzani/RischIntegrate.jl), the Risch algorithm
+* [RischIntegrate](https://github.com/SymJ-jl/RischIntegrate.jl), the Risch algorithm
   with extensions for special functions;
-* [SymJOSR](https://github.com/jverzani/SymJOSR.jl), RUBI's integration rules from
+* [SymJOSR](https://github.com/SymJ-jl/SymJOSR.jl), RUBI's integration rules from
   OpenSymbolicRules.
 
 ```julia

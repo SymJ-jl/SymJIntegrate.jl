@@ -3,13 +3,13 @@
 [![Build Status](https://github.com/SymJ-jl/SymJIntegrate.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/SymJ-jl/SymJIntegrate.jl/actions/workflows/CI.yml?query=branch%3Amain)
 [![Coverage](https://codecov.io/gh/SymJ-jl/SymJIntegrate.jl/branch/main/graph/badge.svg)](https://codecov.io/gh/SymJ-jl/SymJIntegrate.jl)
 
-Symbolic integration for [SymJ](https://github.com/jverzani/SymJ.jl), combining two
+Symbolic integration for [SymJ](https://github.com/SymJ-jl/SymJ.jl), combining two
 integrators:
 
-* [RischIntegrate](https://github.com/jverzani/RischIntegrate.jl): the Risch algorithm,
+* [RischIntegrate](https://github.com/SymJ-jl/RischIntegrate.jl): the Risch algorithm,
   with extensions for special functions. It takes SymJ's assumptions (a sign oracle), so
   answers come by cases on the signs of parameters, and it proves non-elementarity.
-* [SymJOSR](https://github.com/jverzani/SymJOSR.jl): RUBI's rules, from
+* [SymJOSR](https://github.com/SymJ-jl/SymJOSR.jl): RUBI's rules, from
   OpenSymbolicRules. It covers more and is faster, with usually smaller answers, but they
   are generic (over ℂ, no cases). Its rules are loaded on its first use in a session,
   which takes several seconds.
