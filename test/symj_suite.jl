@@ -967,7 +967,7 @@
         @test integrate(sqrt(a^2 - x^2) / x, x; method = :risch) isa Sym
         # a case where the integrand is nowhere real is dropped: √(a x² + b) with a, b < 0
         # (a < 0 implied by -b/a < 0 and b < 0)
-        E = SymJIntegrate
+        E = SymJ
         R = SymJ.FactAnd(Any[a ∈ SymJ.ℝ, b ∈ SymJ.ℝ])
         @test E._nowhere_real(sqrt(a * x^2 + b), x, SymJ._with_fact(SymJ.Assumptions(), SymJ.FactAnd(Any[R, -b / a ≪ 0, b ≪ 0])))
         @test !E._nowhere_real(sqrt(a * x^2 + b), x, SymJ._with_fact(SymJ.Assumptions(), SymJ.FactAnd(Any[R, -b / a ≪ 0, b ≫ 0])))
@@ -976,11 +976,11 @@
         @test isequal(integrate(x^n, x), x^(n + 1) / (n + 1))
         # t² - 1 > 0 decides the sign of -1/(t² - 1)
         B = SymJ._with_fact(SymJ.Assumptions(), SymJ.Relation(:gt, t^2 - 1, SymJ.ZERO))
-        @test SymJIntegrate._sign_oracle(B)(-1 / (t^2 - 1)) == -1
+        @test SymJ._sign_oracle(B)(-1 / (t^2 - 1)) == -1
         # RischIntegrate can ask about an Expr (its u-substitution): read as a Sym, and
         # undecided when it can't be read
-        @test SymJIntegrate._sign_oracle(B)(:(-1 / (t^2 - 1))) == -1
-        @test SymJIntegrate._sign_oracle(B)(:(foo(t))) === nothing
+        @test SymJ._sign_oracle(B)(:(-1 / (t^2 - 1))) == -1
+        @test SymJ._sign_oracle(B)(:(foo(t))) === nothing
         # (casbench F 423: a MethodError, Sym(::Expr), before)
         r = try integrate(1 / ((d * x)^(1 // 2) * (a + b * asin(c * x))^2), x; method = :risch, risch_timeout = 5) catch err; err end
         @test !(r isa MethodError)
@@ -995,7 +995,7 @@
         @test isequal(integrate(log(x), x), x * log(x) - x)        # a log times x
         @test !occursin("abs", string(integrate(1 / (x + IM), x)))  # complex
         # √(-1/(a b)) is real under a b < 0 (the case a b < 0 of ∫ 1/(a x² + b) dx)
-        E = SymJIntegrate
+        E = SymJ
         Aab = SymJ._with_fact(SymJ.Assumptions(), SymJ.Relation(:lt, a * b, SymJ.ZERO))
         u = x + sqrt(-1 / (a * b)) * b
         @test isequal(E._log_abs(log(u), x, Aab), log(abs(u)))

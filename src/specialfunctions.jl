@@ -35,8 +35,18 @@ function _dpolylog(re::Bool)
     end
 end
 
+# the integrator SymJ's integrate uses (a priority above SymJOSR's own, 1)
+function _register()
+    SymJ.register_integrator!(SymJ.Integrator(; name = :symjintegrate, priority = 10,
+        antiderivative = _core, enter = _enter, scope = _scope, unwrap = _unwrap,
+        not_elementary = err -> err isa RischIntegrate.NotElementary,
+        takes_sign = _has_oracle(), record_sign = () -> !_QUICK[],
+        continuous_abs = isdefined(RischIntegrate, :sign_jump_correction),
+        symbolic_on = _symbolic_on))
+end
+
 function _init_symj()
-    _SYMBOLIC_ON[] = _symbolic_on
+    _register()
     reg(name; kw...) = _hasri(name) && SymJ.register_function!(name; julia = getfield(RischIntegrate, name), kw...)
     # Cl₂(kπ) = 0 for integers k (sin(jkπ) = 0 in its series; ∫₀^(π/2) log sin x came out
     # with clausen2(π) left in; SymPy #16084)
@@ -49,13 +59,11 @@ function _init_symj()
     reg(:imhyp2f1)
     reg(:sinhint; diff = (args, i) -> sinh(args[1]) / args[1])
     reg(:coshint; diff = (args, i) -> cosh(args[1]) / args[1])
-    # the integrator SymJ uses inside (dsolve)
-    # (RischIntegrate first, as for definite integrals: dsolve solves for y in its answers)
-    SymJ._INTEGRATOR[] = (f, x) -> with(() -> _integrate(f, x), SymJ._LOG_ABS => false, _OPTS => _risch_first_options(_OPTS[]),
-                                          _BUDGET => _Budget())
 end
 
 @setup_workload begin
+    # (__init__ does not run while this package precompiles)
+    _register()
     @compile_workload begin
         x, a, b, c, d = Sym(:x), Sym(:a), Sym(:b), Sym(:c), Sym(:d)
         for f in (x^3 - 2x + 1, 1 / (x^2 - 1), (2x + 3) / (x^2 + 2x + 5), 1 / (1 + x^3),

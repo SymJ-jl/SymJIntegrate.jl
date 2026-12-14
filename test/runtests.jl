@@ -16,7 +16,7 @@ include("backends.jl")
 # the definite-integral code moved from SymJ: its unit tests
 @testset "definite integrals: helpers" begin
     # no zeros by bounds: 1 + x^2 sin(x)^2 ≥ 1 (SymPy #27139; was in SymJ's review.jl)
-    @test isempty(SymJIntegrate._zeros_in(1 + x^2 * sin(x)^2, x, Sym(0), Sym(1)))
+    @test isempty(SymJ._zeros_in(1 + x^2 * sin(x)^2, x, Sym(0), Sym(1)))
 end
 
 # SymJ's tests of its former RischIntegrate extension (removed in SymJ #262), with RischIntegrate alone (as SymJ had

@@ -165,14 +165,6 @@ leafcount(F) = typemax(Int)            # an IntegralWithRootSums, a Cases: not c
 const _TRIG_HYP = (:sin, :cos, :tan, :cot, :sec, :csc, :sinh, :cosh, :tanh, :coth, :sech, :csch,
                    :asin, :acos, :atan, :acot, :asec, :acsc, :asinh, :acosh, :atanh, :acoth, :asech, :acsch)
 
-# the names of the functions applied in e to expressions in x
-function _fns_of!(out::Set{Symbol}, e::Sym, x::Sym)
-    e.kind == SymJ.FN && SymJ.has(e, x) && push!(out, e.name)
-    foreach(a -> _fns_of!(out, a, x), e.args)
-    foreach(a -> _fns_of!(out, a, x), e.exps)
-    out
-end
-
 # is f a rational function of x (its parameters anything free of x)?
 function _isrational(f::Sym, x::Sym)
     SymJ.has(f, x) || return true
@@ -318,6 +310,20 @@ _isintexp(e::Sym) = e.kind == SymJ.NUMBER && SymJ.isexact(e.num) && SymJ._isint(
 _risch_first_options(o::Options) = o.method === :auto ?
     Options(; method = :risch_osr, timeout = o.timeout, risch_timeout = o.risch_timeout, risch_quick = o.risch_quick,
             check = o.check, after_not_elementary = false, domain = o.domain) : o
+
+# SymJ's integrate calls these (the integrator SymJIntegrate registers): enter takes
+# integrate's keywords, the options among them for the call's scope, with a budget of time
+# per call shared by the calls inside it (see _Budget), and the domain the options give
+# when the caller gives none; scope runs definite integrals' and dsolve's antiderivatives
+# with RischIntegrate first
+const _OPTION_KEYS = (:method, :timeout, :risch_timeout, :risch_quick, :check)
+function _enter(run, kw::NamedTuple)
+    o = _options(; (k => kw[k] for k in _OPTION_KEYS if haskey(kw, k))...)
+    rest = Base.structdiff(kw, NamedTuple{_OPTION_KEYS})
+    haskey(rest, :domain) || (rest = (; rest..., domain = o.domain))
+    with(() -> run(rest), _OPTS => o, _BUDGET => _Budget())
+end
+_scope(run, kind::Symbol) = with(run, _OPTS => _risch_first_options(_OPTS[]))
 
 # The time each backend has spent in the current integrate call. The limits (timeout,
 # risch_timeout) bound a whole call, not each backend call in it: answers by cases on the
