@@ -33,11 +33,6 @@ using PrecompileTools: @setup_workload, @compile_workload
 export integrate
 
 include("backends.jl")
-include("glue.jl")
-
-Base.diff(F::RischIntegrate.IntegralWithRootSums, x::SymJ.Sym) = _diff_rootsums(F, x)
-isdefined(RischIntegrate, :ComplexIntegralWithRootSums) &&
-    (Base.diff(F::RischIntegrate.ComplexIntegralWithRootSums, x::SymJ.Sym) = _diff_rootsums(F, x))
 
 """
     integrate(f, x; method, timeout, risch_timeout, risch_quick, check, kw...)
@@ -65,10 +60,20 @@ when there is provably no elementary antiderivative.
 """
 SymJ.integrate
 
-include("specialfunctions.jl")
+# the integrator SymJ's integrate uses: RischIntegrate's (from SymJ's extension) and
+# SymJOSR's combined (a priority above theirs, 1 and 2)
+function _register()
+    R = _ri()
+    SymJ.register_integrator!(SymJ.Integrator(; name = :symjintegrate, priority = 10,
+        antiderivative = _core, enter = _enter, scope = _scope, unwrap = R.unwrap,
+        not_elementary = R.not_elementary, takes_sign = R.takes_sign, record_sign = () -> !_QUICK[],
+        continuous_abs = R.continuous_abs, symbolic_on = R.symbolic_on))
+end
 
 function __init__()
-    _init_symj()
+    _register()
 end
+
+include("precompile.jl")
 
 end

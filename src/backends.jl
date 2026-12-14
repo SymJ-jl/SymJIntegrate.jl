@@ -83,18 +83,18 @@ end
 # ---- the backends ------------------------------------------------------------------
 
 # RischIntegrate: its answer (a Sym or an IntegralWithRootSums), or its exception
-# (RischIntegrate.TimedOut past a finite `limit`, with a RischIntegrate that takes one)
-function _risch(f::Sym, x::Sym, limit::Float64; kw...)
-    # (domain = :complex: SymJ's im, (-1)^(1/2), is a radical its complex mode refuses; the
-    # symbol im is its imaginary unit, as in an Expr)
-    if get(kw, :domain, nothing) === :complex && SymJ._has_imag_unit(f)
-        I = Sym(:im)
-        F = _risch(subs(f, SymJ.IM => I), x, limit; kw...)
-        return F isa Sym ? subs(F, I => SymJ.IM) : F
-    end
-    isfinite(limit) && _risch_has_timeout() && return RischIntegrate.risch_integrate(f, x; timeout = limit, kw...)
-    RischIntegrate.risch_integrate(f, x; kw...)
+# (RischIntegrate.TimedOut past a finite `limit`, with a RischIntegrate that takes one),
+# from the integrator SymJ's RischIntegrate extension registers
+_risch(f::Sym, x::Sym, limit::Float64; kw...) = _ri().antiderivative(f, x; timeout = limit, kw...)
+
+# that integrator (SymJ loads the extension with RischIntegrate, before this package's
+# __init__ and precompile workload)
+function _ri()
+    I = SymJ.registered_integrator(:rischintegrate)
+    I === nothing && error("SymJIntegrate: SymJ's RischIntegrate extension registered no integrator")
+    I
 end
+_has_oracle() = _ri().takes_sign
 
 const RISCH_FALLBACK_TIMEOUT = Ref(10.0)
 
