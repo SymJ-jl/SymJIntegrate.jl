@@ -1,61 +1,8 @@
-# RischIntegrate's special functions on expressions, so answers with them are expressions
-# (not an IntegralWithRootSums of Julia Exprs): Clausen functions, Re/Im of polylogarithms
-# and of ₂F₁, the hyperbolic sine and cosine integrals. Derivatives in the angle φ:
-#   Cl′ₙ = Cl_{n-1} (n even), -Cl_{n-1} (n odd), Cl₁(φ) = -log(2 - 2cos φ)/2;
-#   ∂φ Re Liₙ(ρe^{iφ}) = -Im Li_{n-1}, ∂φ Im Liₙ = Re Li_{n-1}, with
-#   Li₁ = -log(1 - z): Re = -log(1 - 2ρ cos φ + ρ²)/2, Im = atan(ρ sin φ/(1 - ρ cos φ)).
-# (RischIntegrate 1.2 on; older versions, as on Julia 1.10, have none of them)
-const RI_FUNCTIONS = [:clausen2 => 1, :clausen => 2, :repolylog => 3, :impolylog => 3,
-                      :rehyp2f1 => 4, :imhyp2f1 => 4, :sinhint => 1, :coshint => 1]
-_hasri(f) = isdefined(RischIntegrate, f)
-for (f, n) in RI_FUNCTIONS, sig in SymJ._symbolic_signatures(n)
-    _hasri(f) || continue
-    args = [Symbol(:a, i) for i in 1:n]
-    @eval RischIntegrate.$f($([:($a::$T) for (a, T) in zip(args, sig)]...)) =
-        SymJ.apply_function($(QuoteNode(f)), Sym[$(args...)])
-end
-
-_cl1(φ) = -log(2 - 2cos(φ)) / 2
-_cl(n, φ) = n == 1 ? _cl1(φ) : n == 2 ? RischIntegrate.clausen2(φ) : RischIntegrate.clausen(n, φ)
-_isposint(a::Sym) = a.kind == SymJ.NUMBER && SymJ.isexact(a.num) && SymJ._isint(a.num) && a.num > SymJ.SymNumber(0)
-function _dclausen(args, i)
-    n, φ = args
-    i == 2 && _isposint(n) && n.num > SymJ.SymNumber(1) || return nothing
-    k = SymJ._toint(n.num)
-    iseven(k) ? _cl(k - 1, φ) : -_cl(k - 1, φ)
-end
-_reli(n, ρ, φ) = n == 1 ? -log(1 - 2ρ * cos(φ) + ρ^2) / 2 : RischIntegrate.repolylog(n, ρ, φ)
-_imli(n, ρ, φ) = n == 1 ? atan(ρ * sin(φ) / (1 - ρ * cos(φ))) : RischIntegrate.impolylog(n, ρ, φ)
-function _dpolylog(re::Bool)
-    (args, i) -> begin
-        n, ρ, φ = args
-        i == 3 && _isposint(n) && n.num > SymJ.SymNumber(1) || return nothing
-        k = SymJ._toint(n.num)
-        re ? -_imli(k - 1, ρ, φ) : _reli(k - 1, ρ, φ)
-    end
-end
-
-function _init_symj()
-    _SYMBOLIC_ON[] = _symbolic_on
-    reg(name; kw...) = _hasri(name) && SymJ.register_function!(name; julia = getfield(RischIntegrate, name), kw...)
-    # Cl₂(kπ) = 0 for integers k (sin(jkπ) = 0 in its series; ∫₀^(π/2) log sin x came out
-    # with clausen2(π) left in; SymPy #16084)
-    reg(:clausen2; diff = (args, i) -> _cl1(args[1]),
-        eval = args -> (r = SymJ.cancel(args[1] / SymJ.PI); r.kind == SymJ.NUMBER && SymJ.isexact(r.num) && SymJ._isint(r.num) ? SymJ.ZERO : nothing))
-    reg(:clausen; diff = _dclausen)
-    reg(:repolylog; diff = _dpolylog(true))
-    reg(:impolylog; diff = _dpolylog(false))
-    reg(:rehyp2f1)
-    reg(:imhyp2f1)
-    reg(:sinhint; diff = (args, i) -> sinh(args[1]) / args[1])
-    reg(:coshint; diff = (args, i) -> cosh(args[1]) / args[1])
-    # the integrator SymJ uses inside (dsolve)
-    # (RischIntegrate first, as for definite integrals: dsolve solves for y in its answers)
-    SymJ._INTEGRATOR[] = (f, x) -> with(() -> _integrate(f, x), SymJ._LOG_ABS => false, _OPTS => _risch_first_options(_OPTS[]),
-                                          _BUDGET => _Budget())
-end
-
+# compiled while precompiling: typical integrands for each backend, and definite integrals
 @setup_workload begin
+    # (__init__ does not run while this package precompiles; SymJ's RischIntegrate
+    # extension, loaded with it, has registered its integrator)
+    _register()
     @compile_workload begin
         x, a, b, c, d = Sym(:x), Sym(:a), Sym(:b), Sym(:c), Sym(:d)
         for f in (x^3 - 2x + 1, 1 / (x^2 - 1), (2x + 3) / (x^2 + 2x + 5), 1 / (1 + x^3),

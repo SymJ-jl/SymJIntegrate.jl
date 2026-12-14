@@ -83,18 +83,18 @@ end
 # ---- the backends ------------------------------------------------------------------
 
 # RischIntegrate: its answer (a Sym or an IntegralWithRootSums), or its exception
-# (RischIntegrate.TimedOut past a finite `limit`, with a RischIntegrate that takes one)
-function _risch(f::Sym, x::Sym, limit::Float64; kw...)
-    # (domain = :complex: SymJ's im, (-1)^(1/2), is a radical its complex mode refuses; the
-    # symbol im is its imaginary unit, as in an Expr)
-    if get(kw, :domain, nothing) === :complex && SymJ._has_imag_unit(f)
-        I = Sym(:im)
-        F = _risch(subs(f, SymJ.IM => I), x, limit; kw...)
-        return F isa Sym ? subs(F, I => SymJ.IM) : F
-    end
-    isfinite(limit) && _risch_has_timeout() && return RischIntegrate.risch_integrate(f, x; timeout = limit, kw...)
-    RischIntegrate.risch_integrate(f, x; kw...)
+# (RischIntegrate.TimedOut past a finite `limit`, with a RischIntegrate that takes one),
+# from the integrator SymJ's RischIntegrate extension registers
+_risch(f::Sym, x::Sym, limit::Float64; kw...) = _ri().antiderivative(f, x; timeout = limit, kw...)
+
+# that integrator (SymJ loads the extension with RischIntegrate, before this package's
+# __init__ and precompile workload)
+function _ri()
+    I = SymJ.registered_integrator(:rischintegrate)
+    I === nothing && error("SymJIntegrate: SymJ's RischIntegrate extension registered no integrator")
+    I
 end
+_has_oracle() = _ri().takes_sign
 
 const RISCH_FALLBACK_TIMEOUT = Ref(10.0)
 
@@ -164,14 +164,6 @@ leafcount(F) = typemax(Int)            # an IntegralWithRootSums, a Cases: not c
 
 const _TRIG_HYP = (:sin, :cos, :tan, :cot, :sec, :csc, :sinh, :cosh, :tanh, :coth, :sech, :csch,
                    :asin, :acos, :atan, :acot, :asec, :acsc, :asinh, :acosh, :atanh, :acoth, :asech, :acsch)
-
-# the names of the functions applied in e to expressions in x
-function _fns_of!(out::Set{Symbol}, e::Sym, x::Sym)
-    e.kind == SymJ.FN && SymJ.has(e, x) && push!(out, e.name)
-    foreach(a -> _fns_of!(out, a, x), e.args)
-    foreach(a -> _fns_of!(out, a, x), e.exps)
-    out
-end
 
 # is f a rational function of x (its parameters anything free of x)?
 function _isrational(f::Sym, x::Sym)
@@ -318,6 +310,20 @@ _isintexp(e::Sym) = e.kind == SymJ.NUMBER && SymJ.isexact(e.num) && SymJ._isint(
 _risch_first_options(o::Options) = o.method === :auto ?
     Options(; method = :risch_osr, timeout = o.timeout, risch_timeout = o.risch_timeout, risch_quick = o.risch_quick,
             check = o.check, after_not_elementary = false, domain = o.domain) : o
+
+# SymJ's integrate calls these (the integrator SymJIntegrate registers): enter takes
+# integrate's keywords, the options among them for the call's scope, with a budget of time
+# per call shared by the calls inside it (see _Budget), and the domain the options give
+# when the caller gives none; scope runs definite integrals' and dsolve's antiderivatives
+# with RischIntegrate first
+const _OPTION_KEYS = (:method, :timeout, :risch_timeout, :risch_quick, :check)
+function _enter(run, kw::NamedTuple)
+    o = _options(; (k => kw[k] for k in _OPTION_KEYS if haskey(kw, k))...)
+    rest = Base.structdiff(kw, NamedTuple{_OPTION_KEYS})
+    haskey(rest, :domain) || (rest = (; rest..., domain = o.domain))
+    with(() -> run(rest), _OPTS => o, _BUDGET => _Budget())
+end
+_scope(run, kind::Symbol) = with(run, _OPTS => _risch_first_options(_OPTS[]))
 
 # The time each backend has spent in the current integrate call. The limits (timeout,
 # risch_timeout) bound a whole call, not each backend call in it: answers by cases on the
