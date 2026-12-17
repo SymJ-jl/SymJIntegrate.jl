@@ -43,12 +43,12 @@ SymJOSR, combined by these keywords (see [`SymJIntegrate.Options`](@ref)):
 * `method = :auto`: which backends, in which order (`:risch`, `:osr`, `:risch_osr`,
   `:osr_risch`, `:shortest`);
 * `timeout = 30.0`: seconds for SymJOSR;
-* `risch_timeout = nothing`: seconds for RischIntegrate (by default 10 s when it is the
-  fallback, no limit when it goes first);
-  as the fallback it may run out of time before proving non-elementarity, giving
+* `risch_timeout = nothing`: seconds for RischIntegrate (by default no limit for definite
+  integrals; with `:auto`, 1 s for its first try on a rational integrand and 10 s as the
+  fallback). RischIntegrate out of time as the fallback throws
   `RischIntegrate.TimedOut` in place of `NotElementary`;
-* `risch_quick = 0.5`: with `:auto`, seconds of a first try of RischIntegrate on an
-  integrand that is not rational, before SymJOSR (0: SymJOSR first);
+* `risch_quick = 0`: with `:auto`, seconds of a first try of RischIntegrate on an
+  integrand that is not rational, before SymJOSR (0: none);
 * `check = true`: verify SymJOSR's answers numerically.
 
 With no `domain`, `SymJIntegrate.Options`' `domain` (`:real`). `domain = :complex` runs
