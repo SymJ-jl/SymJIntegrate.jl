@@ -307,7 +307,8 @@ function _core(f::Sym, x::Sym; kw...)
         return held
     end
     LAST_BACKEND[] = :none
-    err === nothing || throw(err)
+    # (a MethodError is a function RischIntegrate does not know, digamma(n, x), not a verdict)
+    err === nothing || err isa MethodError || throw(err)
     throw(ArgumentError("integrate: no antiderivative found for $f in $x"))
 end
 

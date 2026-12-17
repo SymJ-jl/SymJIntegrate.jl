@@ -71,6 +71,10 @@
     end
 
     @testset "fallback" begin
+        # a function no backend knows (digamma of a symbolic order): no answer, not a MethodError
+        let n = Sym(:n)
+            @test_throws ArgumentError integrate(SymJ.apply_function(:digamma, Sym[n, a + b * x]), x)
+        end
         # SymJOSR's own timeout keyword (SymJOSR #39), when it has one: out of time is nothing
         if SymJIntegrate._osr_has_timeout()
             t = @elapsed r = SymJIntegrate._osr(sqrt(tan(x)), x, 1e-3)
