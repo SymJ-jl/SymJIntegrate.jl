@@ -15,35 +15,39 @@
 #     with no cases, and are not verified by construction. It has a time limit.
 
 """
-    SymJIntegrate.Options(; method = :auto, timeout = 30.0, risch_timeout = nothing, risch_quick = 0.5, check = true, domain = :real)
+    SymJIntegrate.Options(; method = :auto, timeout = 30.0, risch_timeout = nothing, risch_quick = 0, check = true, domain = :real)
 
 How [`integrate`](@ref) uses its backends; each is also a keyword of `integrate`.
 
 * `method`:
-  * `:auto` (the default): RischIntegrate first, with no limit, for rational integrands
-    (see [`risch_first`](@ref)), SymJOSR as the fallback. Otherwise a quick try of
-    RischIntegrate (`risch_quick` seconds), then SymJOSR, then RischIntegrate again (its
-    fallback limit) if the quick try ran out of time or its answer wasn't taken: only a
-    plain answer is (see `_plain`), not one by cases, with root sums, or complex.
+  * `:auto` (the default): RischIntegrate first, for a short time (1 s), for rational
+    integrands (see [`risch_first`](@ref)), then SymJOSR, then RischIntegrate again (its
+    fallback limit) if it ran out of time. For the others SymJOSR first, RischIntegrate as
+    the fallback; with `risch_quick` > 0, a quick try of RischIntegrate before them, of
+    which only a plain answer is taken (see `_plain`), not one by cases, with root sums,
+    or complex. Definite integrals and `dsolve` take RischIntegrate first, with no limit.
   * `:risch`, `:osr`: that backend only.
   * `:risch_osr`, `:osr_risch`: both, in that order.
   * `:shortest`: both; the answer with the smaller leaf count.
 * `timeout`: seconds for SymJOSR (30: in bench/policy.jl's replay, 10 lost 22 of 1,393
   solved problems, a third of them to compilation in a session's first calls).
-* `risch_timeout`: seconds for RischIntegrate. `nothing` (the default): no limit when it
-  is tried first (rational integrands, definite integrals, `dsolve`, `method = :risch`),
-  `SymJIntegrate.RISCH_FALLBACK_TIMEOUT[]` (10 s) when it is the fallback after SymJOSR.
+* `risch_timeout`: seconds for RischIntegrate. `nothing` (the default): no limit for
+  definite integrals, `dsolve`, and the methods that try it first (`:risch`, `:risch_osr`,
+  `:shortest`); with `:auto`, `SymJIntegrate.RISCH_FIRST_TIMEOUT[]` (1 s) for its first
+  try on a rational integrand (of 1,173 in RUBI's suite, 57 took longer: 12 of them ran past
+  60 s, and SymJOSR solves all 57), and `SymJIntegrate.RISCH_FALLBACK_TIMEOUT[]` (10 s) as
+  the fallback after SymJOSR. A number given is the limit in each of these places.
   The limit is per antiderivative, can be overrun by one step RischIntegrate cannot
   divide (rarely more than a few seconds), and counts compilation: the first calls of a
   session are slower. Used only with a RischIntegrate that takes it (#223).
   As the fallback, it can run out of time before it proves there is no elementary
   antiderivative: `TimedOut` then comes in place of `NotElementary`. Pass
   `risch_timeout = Inf` for the proof.
-* `risch_quick`: seconds of `:auto`'s first try of RischIntegrate on an integrand that is
-  not rational (0.5; 0: SymJOSR first, as before 2026-12). RischIntegrate is much faster
-  than SymJOSR on what it solves quickly (the Apostol problems: 1.2 s against 4.9 s for
-  175), and its slow failures are cut short. On the RUBI sample: the same coverage, 2%
-  more time, 3% larger answers (README). Counted in RischIntegrate's budget.
+* `risch_quick`: seconds of a first try of RischIntegrate, with `:auto`, on an integrand
+  that is not rational (0, the default: none). It was 0.5 until 2026-12-17, for the Apostol
+  problems; SymJOSR has become as fast on them, and on 350 RUBI problems the try tripled the
+  time (123 s against 38 s) for the same coverage and longer answers. Counted in
+  RischIntegrate's budget.
 * Both limits bound a whole `integrate` call: the time a backend spends on all of the
   call's parts (cases on parameter signs, pieces, the antiderivatives of an iterated
   integral) together.
@@ -56,7 +60,7 @@ Base.@kwdef struct Options
     method::Symbol = :auto
     timeout::Float64 = 30.0
     risch_timeout::Union{Nothing,Float64} = nothing
-    risch_quick::Float64 = 0.5
+    risch_quick::Float64 = 0.0
     check::Bool = true
     # try SymJOSR after RischIntegrate proved there is no elementary antiderivative?
     after_not_elementary::Bool = true
@@ -97,6 +101,8 @@ end
 _has_oracle() = _ri().takes_sign
 
 const RISCH_FALLBACK_TIMEOUT = Ref(10.0)
+# :auto's first try of it on a rational integrand
+const RISCH_FIRST_TIMEOUT = Ref(1.0)
 
 # does risch_integrate take a timeout (RischIntegrate #223)? (integrate forwards kw..., so
 # its methods do not show it)
@@ -184,9 +190,9 @@ end
 """
     risch_first(f, x) -> Bool
 
-Whether `method = :auto` tries RischIntegrate before SymJOSR, with no limit, for the
+Whether `method = :auto` tries RischIntegrate before SymJOSR (for 1 s) for the
 integrand `f`: when `f` is a rational function of `x` (its parameters anything free of
-`x`). (Other integrands get a quick try of RischIntegrate first: `risch_quick`.) There
+`x`). There
 RischIntegrate's algorithm is complete, slightly faster than SymJOSR, its answers are as
 short, and it gives answers by cases on the signs of parameters (atan or log), as SymJ's
 integration over ℝ wants. Otherwise SymJOSR goes first: it covers more, is faster, and
@@ -205,8 +211,8 @@ function _order(o::Options, f::Sym, x::Sym)
     m === :risch_osr && return (:risch, :osr)
     m === :osr_risch && return (:osr, :risch)
     m === :shortest && return (:risch, :osr)
-    risch_first(f, x) && return (:risch, :osr)
-    # (a quick first try of RischIntegrate, then SymJOSR, then RischIntegrate again if the
+    risch_first(f, x) && return _risch_has_timeout() ? (:risch_first, :osr, :risch) : (:risch, :osr)
+    # (with risch_quick, a quick first try of RischIntegrate, then SymJOSR, then it again if the
     # quick try ran out of time; with a RischIntegrate that takes a time limit)
     o.risch_quick > 0 && _risch_has_timeout() && return (:risch_quick, :osr, :risch)
     (:osr, :risch)
@@ -233,17 +239,21 @@ function _core(f::Sym, x::Sym; kw...)
     err = nothing                  # RischIntegrate's exception
     held = nothing                 # an unverified SymJOSR answer
     found = Any[]                  # (backend, answer) with :shortest
-    quick = false                  # a quick try of RischIntegrate made
+    quick = false                  # a first, short try of RischIntegrate made
     gated = false                  # its answer not taken (not plain: see _plain)
     for (i, b) in enumerate(_order(o, f, x))
         r = if b === :risch && quick && !(gated || _istimedout(err))
-            nothing                # (the quick try ended otherwise: a proof, or a refusal)
-        elseif b === :risch || b === :risch_quick
+            nothing                # (the first try ended otherwise: a proof, or a refusal)
+        elseif b in (:risch, :risch_quick, :risch_first)
             if b === :risch_quick
                 quick = true
                 rl = _risch_limit(o, false)
                 lim = min(o.risch_quick, isfinite(rl) ? rl : Inf)
                 left = min(o.risch_quick, isfinite(rl) ? rl - bud.risch : Inf)
+            elseif b === :risch_first
+                quick = true
+                lim = something(o.risch_timeout, RISCH_FIRST_TIMEOUT[])
+                left = isfinite(lim) ? lim - bud.risch : Inf
             else
                 lim = _risch_limit(o, i == 1)
                 left = isfinite(lim) ? lim - bud.risch : Inf
@@ -284,7 +294,7 @@ function _core(f::Sym, x::Sym; kw...)
             F
         end
         r === nothing && continue
-        o.method === :shortest || (LAST_BACKEND[] = b; return r)
+        o.method === :shortest || (LAST_BACKEND[] = b === :risch_first ? :risch : b; return r)
         push!(found, (b, r))
     end
     if !isempty(found)
@@ -297,7 +307,8 @@ function _core(f::Sym, x::Sym; kw...)
         return held
     end
     LAST_BACKEND[] = :none
-    err === nothing || throw(err)
+    # (a MethodError is a function RischIntegrate does not know, digamma(n, x), not a verdict)
+    err === nothing || err isa MethodError || throw(err)
     throw(ArgumentError("integrate: no antiderivative found for $f in $x"))
 end
 

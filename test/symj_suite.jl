@@ -104,8 +104,7 @@
         # y > 0 (SymPy #7158)
         let y = Sym(:y)
             @test ∫(SymJ.piecewise((y ~ 0) => 1, true => x * y), x) == SymJ.piecewise((y ~ 0) => x, true => x^2 * y / 2)
-            # (RischIntegrate's answer, real on the whole line; :auto gives SymJOSR's, below:
-            # the quick try's answer needs a sign the assumptions leave open)
+            # (RischIntegrate's answer, real on the whole line; :auto gives SymJOSR's, below)
             F = ∫(log(abs(x^2 - y^2)), x; assume = (y ≫ 0,), method = :risch)
             @test N(subs(diff(F, x), x => 1, y => 3)) ≈ log(8)
             @test N(subs(diff(F, x), x => 4, y => 3)) ≈ log(7)

@@ -58,13 +58,12 @@ integrals by limits, principal values, residues and the like) is done here (`src
 `src/definite.jl`). Where it needs the antiderivative of a plain integrand it calls `_core`
 (`src/backends.jl`), which tries the backends in turn:
 
-* `method = :auto` (default): RischIntegrate first, with no limit, when the integrand is
-  rational in `x`, then SymJOSR. Otherwise a quick try of RischIntegrate
-  (`risch_quick = 0.5` seconds), then SymJOSR, then RischIntegrate again if the quick try
-  ran out of time or its answer wasn't taken. The quick try's answer is taken only when
-  it's plain: one expression, with no parameter's sign left open (that would be an answer
-  by cases), no root sums, and no `im` unless the integrand has one. Otherwise SymJOSR's
-  generic, checked answer is preferred. `risch_quick = 0` gives SymJOSR first.
+* `method = :auto` (default): when the integrand is rational in `x`, RischIntegrate first,
+  for 1 s, then SymJOSR, then RischIntegrate again if it ran out of time. Otherwise
+  SymJOSR, then RischIntegrate. `risch_quick = 0.5`, say, gives RischIntegrate a first try
+  of 0.5 s on these too; its answer is then taken only when it's plain: one expression,
+  with no parameter's sign left open (that would be an answer by cases), no root sums, and
+  no `im` unless the integrand has one.
 * `:risch`, `:osr`: one backend. `:risch_osr`, `:osr_risch`: a fixed order.
   `:shortest`: both, the smaller answer.
 * Definite integrals and `dsolve` (through `SymJ._INTEGRATOR`) with `:auto`: RischIntegrate
